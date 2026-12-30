@@ -472,4 +472,323 @@ export default {
           const map = await getJSON("lg_map", {});
           const targetUid = map[String(msg.reply_to_message.message_id)];
           if (targetUid) {
-            await tg("sendMessage", { chat_id: targetUid, text: `📩 *Owner Reply:*\n${text}` + FOOTER, parse_mode: "Markdow
+            await tg("sendMessage", { chat_id: targetUid, text: `📩 *Owner Reply:*\n${text}` + FOOTER, parse_mode: "Markdown
+
+                          await tg("sendMessage", { chat_id: targetUid, text: `📩 *Owner Reply:*\n${text}` + FOOTER, parse_mode: "Markdown" });
+            return send("✅ Reply user ko bhej diya gaya!");
+          }
+        }
+        if (msg && ownerId && !isOwner && isPrivate) {
+          const fwd = await tg("forwardMessage", {
+            chat_id: ownerId,
+            from_chat_id: chatId,
+            message_id: msgId,
+          });
+          if (fwd?.ok && fwd.result?.message_id) {
+            const map = await getJSON("lg_map", {});
+            map[String(fwd.result.message_id)] = userId;
+            await putJSON("lg_map", map);
+          }
+          return send("✅ Tumhara message owner ko bhej diya gaya hai!");
+        }
+        break;
+      }
+
+      // -----------------------------------------------------------------------
+      // 6. TOOLVERSE BOT (tpl_free_toolverse)
+      // -----------------------------------------------------------------------
+      case "tpl_free_toolverse": {
+        if (text.startsWith("/start")) {
+          return send(
+            "🧰 *Toolverse Bot*\n\n*Commands:*\n`/id` — Apna Telegram ID dekho\n`/info` — Account summary\n`/flip` — Coin flip\n`/roll` — Dice roll (1–6)\n`/stats` — Bot stats"
+          );
+        }
+        if (text.startsWith("/id")) return send(`🆔 Chat ID: \`${chatId}\`\n👤 User ID: \`${userId}\``);
+        if (text.startsWith("/info")) return send(`👤 *User Info*\nName: ${firstName}\nID: \`${userId}\`\nUsername: @${msg?.from?.username || "none"}`);
+        if (text.startsWith("/flip")) return send(Math.random() > 0.5 ? "🪙 *Heads!*" : "🪙 *Tails!*");
+        if (text.startsWith("/roll")) return send(`🎲 Tumne roll kiya: *${Math.floor(Math.random() * 6) + 1}*`);
+        if (text.startsWith("/stats")) {
+          const users = await getJSON("users", []);
+          return send(`👥 Total Users: *${users.length}*`);
+        }
+        break;
+      }
+
+      // -----------------------------------------------------------------------
+      // 7. SUB-CLONER BOT (tpl_free_subcloner)
+      // -----------------------------------------------------------------------
+      case "tpl_free_subcloner": {
+        if (text.startsWith("/start")) {
+          return send(
+            "🤖 *Sub-Cloner Bot*\n\nKya tum bhi apna khud ka Telegram bot bina coding ke FREE mein banana chahte ho? Niche button dabao!",
+            {
+              reply_markup: {
+                inline_keyboard: [[{ text: "🚀 Create Your Own Bot", url: "https://t.me/AtharvaBotClonerBot" }]],
+              },
+            }
+          );
+        }
+        break;
+      }
+
+      // -----------------------------------------------------------------------
+      // 8. P2P TASK BOT (tpl_free_p2p)
+      // -----------------------------------------------------------------------
+      case "tpl_free_p2p": {
+        if (text.startsWith("/addtask ") && isOwner) {
+          const title = text.replace("/addtask ", "").trim();
+          const tasks = await getJSON("tasks", []);
+          tasks.push({ id: Date.now().toString(36), title });
+          await putJSON("tasks", tasks);
+          return send(`✅ Task added: *${title}*`);
+        }
+        if (data.startsWith("p2p_done_")) {
+          const tid = data.replace("p2p_done_", "");
+          const done = await getJSON(`done_${userId}`, []);
+          if (!done.includes(tid)) {
+            done.push(tid);
+            await putJSON(`done_${userId}`, done);
+            const pts = (await getJSON(`pts_${userId}`, 0)) + 10;
+            await putJSON(`pts_${userId}`, pts);
+            await answerCb("+10 Points! 🎉", true);
+          } else {
+            await answerCb("Already claimed!", true);
+          }
+          return;
+        }
+        if (text.startsWith("/start")) {
+          const tasks = await getJSON("tasks", []);
+          const pts = await getJSON(`pts_${userId}`, 0);
+          const kb = tasks.map((t) => [{ text: `✅ Complete: ${t.title}`, callback_data: `p2p_done_${t.id}` }]);
+          return send(
+            `📋 *P2P Task Bot*\nTumhare Points: *${pts}*\n\n${tasks.length ? "Niche tasks complete karo:" : "Abhi koi task nahi hai."}` +
+              (isOwner ? "\n\n👑 Owner: `/addtask Task Title` | `/admin`" : ""),
+            { reply_markup: kb.length ? { inline_keyboard: kb } : undefined }
+          );
+        }
+        break;
+      }
+
+      // -----------------------------------------------------------------------
+      // 9. REDEEM CODE BOT (tpl_adv_redeem)
+      // -----------------------------------------------------------------------
+      case "tpl_adv_redeem": {
+        if (text.startsWith("/addcode ") && isOwner) {
+          const [, code, reward, maxUses] = text.split(" ");
+          if (!code || !reward) return send("Usage: `/addcode CODE REWARD [MAX_USES]`");
+          const codes = await getJSON("codes", {});
+          codes[code] = { reward, max: Number(maxUses || 1), usedBy: [] };
+          await putJSON("codes", codes);
+          return send(`✅ Code \`${code}\` added!\nReward: *${reward}* | Max Uses: *${codes[code].max}*`);
+        }
+        if (text === "/codes" && isOwner) {
+          const codes = await getJSON("codes", {});
+          const lines = Object.entries(codes).map(([k, v]) => `• \`${k}\` → *${v.reward}* (${v.usedBy.length}/${v.max})`);
+          return send(`🎁 *Active Codes*\n\n${lines.length ? lines.join("\n") : "No codes yet."}`);
+        }
+        if (text.startsWith("/redeem ")) {
+          const code = text.split(" ")[1];
+          const codes = await getJSON("codes", {});
+          const c = codes[code];
+          if (!c) return send("❌ Invalid code.");
+          if (c.usedBy.includes(userId)) return send("⚠️ Tumne yeh code already use kar liya hai.");
+          if (c.usedBy.length >= c.max) return send("⏳ Yeh code expire ho chuka hai (limit full).");
+          c.usedBy.push(userId);
+          await putJSON("codes", codes);
+          return send(`🎉 *Code Redeemed Successfully!*\n\nReward: *${c.reward}*`);
+        }
+        if (text.startsWith("/start")) {
+          return send(
+            "🎁 *Redeem Code Bot*\nCode redeem karne ke liye: `/redeem YOURCODE`" +
+              (isOwner ? "\n\n👑 Owner: `/addcode CODE REWARD MAX` | `/codes` | `/admin`" : "")
+          );
+        }
+        break;
+      }
+
+      // -----------------------------------------------------------------------
+      // 10. VIDEO BOT (tpl_adv_video)
+      // -----------------------------------------------------------------------
+      case "tpl_adv_video": {
+        if (msg?.video && isOwner) {
+          const vids = await getJSON("videos", []);
+          vids.push({ id: msg.video.file_id, cap: msg.caption || "🎬 Video" });
+          await putJSON("videos", vids);
+          return send(`✅ Video saved! Total videos: *${vids.length}*`);
+        }
+        if (data === "vid_random" || text.startsWith("/start")) {
+          await answerCb();
+          const vids = await getJSON("videos", []);
+          if (!vids.length) {
+            return send("🎬 *Video Bot Active!*\nAbhi koi video uploaded nahi hai." + (isOwner ? "\nOwner: Koi bhi video bhej kar save karo." : ""));
+          }
+          if (data === "vid_random") {
+            const v = vids[Math.floor(Math.random() * vids.length)];
+            return tg("sendVideo", {
+              chat_id: chatId,
+              video: v.id,
+              caption: v.cap + FOOTER,
+              reply_markup: { inline_keyboard: [[{ text: "⏭ Next Video", callback_data: "vid_random" }]] },
+            });
+          }
+          return send(`🎬 *Video Bot*\nTotal Videos: *${vids.length}*`, {
+            reply_markup: { inline_keyboard: [[{ text: "▶️ Watch Video", callback_data: "vid_random" }]] },
+          });
+        }
+        break;
+      }
+
+              // -----------------------------------------------------------------------
+      // 11–14. STOREFRONT BOTS: VIP, TG MEMBER, TG PREMIUM, SMM SERVICE PRO
+      // -----------------------------------------------------------------------
+      case "tpl_adv_vip":
+      case "tpl_adv_tgmember":
+      case "tpl_adv_tgprem":
+      case "tpl_adv_smm": {
+        const titles = {
+          tpl_adv_vip: "👑 VIP Subscription Store",
+          tpl_adv_tgmember: "👥 TG Member Store",
+          tpl_adv_tgprem: "⭐ TG Premium Store",
+          tpl_adv_smm: "📈 SMM Service Pro",
+        };
+        if (text.startsWith("/addplan ") && isOwner) {
+          const raw = text.replace("/addplan ", "").split("|").map((s) => s.trim());
+          if (raw.length < 2) return send("Usage: `/addplan Plan Name | ₹Price`");
+          const plans = await getJSON("plans", []);
+          plans.push({ id: Date.now().toString(36), name: raw[0], price: raw[1] });
+          await putJSON("plans", plans);
+          return send(`✅ Plan added: *${raw[0]}* — *${raw[1]}*`);
+        }
+        if (text === "/clearplans" && isOwner) {
+          await putJSON("plans", []);
+          return send("🗑 All plans cleared.");
+        }
+        if (data.startsWith("buy_")) {
+          const pid = data.replace("buy_", "");
+          const plans = await getJSON("plans", []);
+          const p = plans.find((x) => x.id === pid);
+          if (!p) return answerCb("Plan not found", true);
+          await answerCb("Order sent to owner!", true);
+          if (ownerId) {
+            await tg("sendMessage", {
+              chat_id: ownerId,
+              text: `🛒 *New Order!*\nPlan: *${p.name}* (${p.price})\nUser: ${firstName} (\`${userId}\`)`,
+              parse_mode: "Markdown",
+            });
+          }
+          return send(`✅ *Order Request Sent!*\nPlan: *${p.name}* (${p.price})\nOwner aapse jald contact karega.`);
+        }
+        if (text.startsWith("/start")) {
+          const plans = await getJSON("plans", []);
+          const kb = plans.map((p) => [{ text: `${p.name} — ${p.price}`, callback_data: `buy_${p.id}` }]);
+          return send(
+            `*${titles[tplId]}*\n\n${plans.length ? "Niche se plan select karke order karein:" : "Abhi plans add nahi hue hain."}` +
+              (isOwner ? "\n\n👑 Owner: `/addplan Name | ₹Price` | `/clearplans` | `/admin`" : ""),
+            { reply_markup: kb.length ? { inline_keyboard: kb } : undefined }
+          );
+        }
+        break;
+      }
+
+      // -----------------------------------------------------------------------
+      // 15–16. REWARD BOTS: STAR REWARDS & UPI REWARDS
+      // -----------------------------------------------------------------------
+      case "tpl_adv_star":
+      case "tpl_adv_upi": {
+        const isUpi = tplId === "tpl_adv_upi";
+        const unit = isUpi ? "₹" : "⭐";
+        const uname = await getBotUsername();
+        const balKey = `bal_${userId}`;
+
+        // Referral tracking on /start ref_<id>
+        if (text.startsWith("/start ref_")) {
+          const refId = text.split("ref_")[1].trim();
+          const alreadyRef = await getJSON(`refby_${userId}`, null);
+          if (refId && refId !== userId && !alreadyRef) {
+            await putJSON(`refby_${userId}`, refId);
+            const rBal = (await getJSON(`bal_${refId}`, 0)) + cfg.refAmt;
+            await putJSON(`bal_${refId}`, rBal);
+            await tg("sendMessage", {
+              chat_id: refId,
+              text: `🎉 *New Referral!* +${unit}${cfg.refAmt}\nBalance: *${unit}${rBal}*` + FOOTER,
+              parse_mode: "Markdown",
+            });
+          }
+        }
+
+        // Owner Approve/Reject Withdraw
+        if (isOwner && (data.startsWith("wd_ok_") || data.startsWith("wd_no_"))) {
+          const target = data.split("_")[2];
+          await answerCb("Updated!");
+          const ok = data.startsWith("wd_ok_");
+          await tg("sendMessage", {
+            chat_id: target,
+            text: (ok ? "✅ Tumhara withdrawal approve ho gaya!" : "❌ Tumhara withdrawal reject ho gaya.") + FOOTER,
+          });
+          return editOrSend(ok ? `✅ Withdrawal Approved (\`${target}\`)` : `❌ Withdrawal Rejected (\`${target}\`)`);
+        }
+
+        if (text.startsWith("/bonus")) {
+          const last = await getJSON(`bonus_${userId}`, 0);
+          if (Date.now() - last < 86400000) return send("⏳ Daily bonus already claimed! Kal try karo.");
+          const bal = (await getJSON(balKey, 0)) + cfg.bonusAmt;
+          await putJSON(balKey, bal);
+          await putJSON(`bonus_${userId}`, Date.now());
+          return send(`🎁 *Daily Bonus Claimed!* +${unit}${cfg.bonusAmt}\nBalance: *${unit}${bal}*`);
+        }
+
+        if (text.startsWith("/balance")) {
+          const bal = await getJSON(balKey, 0);
+          return send(`💰 Tumhara Balance: *${unit}${bal}*`);
+        }
+
+        if (text.startsWith("/withdraw ")) {
+          const details = text.replace("/withdraw ", "").trim();
+          const bal = await getJSON(balKey, 0);
+          if (bal < cfg.minWithdraw) {
+            return send(`⚠️ Minimum withdrawal *${unit}${cfg.minWithdraw}* hai. Tumhara balance: *${unit}${bal}*`);
+          }
+          await putJSON(balKey, 0);
+          if (ownerId) {
+            await tg("sendMessage", {
+              chat_id: ownerId,
+              text: `💸 *Withdrawal Request*\nUser: ${firstName} (\`${userId}\`)\nAmount: *${unit}${bal}*\nDetails: \`${details}\``,
+              parse_mode: "Markdown",
+              reply_markup: {
+                inline_keyboard: [
+                  [
+                    { text: "✅ Approve", callback_data: `wd_ok_${userId}` },
+                    { text: "❌ Reject", callback_data: `wd_no_${userId}` },
+                  ],
+                ],
+              },
+            });
+          }
+          return send(`✅ *Withdrawal Requested!* (${unit}${bal})\nOwner approval ka wait karo.`);
+        }
+
+        if (text.startsWith("/start")) {
+          const bal = await getJSON(balKey, 0);
+          const refLink = uname ? `https://t.me/${uname}?start=ref_${userId}` : `ref_${userId}`;
+          return send(
+            `${isUpi ? "💸 *UPI Rewards Bot*" : "🌟 *Star Rewards Bot*"}\n\n` +
+              `💰 Balance: *${unit}${bal}*\n` +
+              `👥 Per Refer: *${unit}${cfg.refAmt}*\n` +
+              `🎁 Daily Bonus: *${unit}${cfg.bonusAmt}*\n` +
+              `🏦 Min Withdraw: *${unit}${cfg.minWithdraw}*\n\n` +
+              `🔗 Refer Link:\n${refLink}\n\n` +
+              `*Commands:*\n/bonus — Daily claim\n/balance — Balance check\n/withdraw <${isUpi ? "UPI_ID" : "@username"}>` +
+              (isOwner ? "\n\n👑 Admin Panel: `/admin`" : "")
+          );
+        }
+        break;
+      }
+
+      default:
+        if (text.startsWith("/start")) return send(`🤖 Bot Connected (\`${tplId}\`)`);
+    }
+
+    return new Response("OK");
+  },
+};
+
