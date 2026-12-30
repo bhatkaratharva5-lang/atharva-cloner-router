@@ -472,8 +472,8 @@ export default {
           const map = await getJSON("lg_map", {});
           const targetUid = map[String(msg.reply_to_message.message_id)];
           if (targetUid) {
-            await tg("sendMessage", { chat_id: targetUid, text: `📩 *Owner Reply:*\n${text}` + FOOTER, parse_mode: "Markdown
-
+                     await tg("sendMessage", { chat_id: targetUid, text: `📩 *Owner Reply:*\n${text}` + FOOTER, parse_mode: "Markdown" });
+            
                           await tg("sendMessage", { chat_id: targetUid, text: `📩 *Owner Reply:*\n${text}` + FOOTER, parse_mode: "Markdown" });
             return send("✅ Reply user ko bhej diya gaya!");
           }
