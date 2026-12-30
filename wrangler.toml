@@ -1,3 +1,7 @@
 name = "atharva-cloner-router"
 main = "_worker.js"
 compatibility_date = "2026-01-01"
+
+[[kv_namespaces]]
+binding = "CLONER_KV"
+id = "40237d78321e45798fadb8fa29c5c642"
